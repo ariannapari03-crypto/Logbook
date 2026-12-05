@@ -13,8 +13,7 @@ Funziona da telefono, anche offline, e salva tutto sul dispositivo (localStorage
   - ⇆ copia i valori della serie precedente.
   - Icona freccia: confronto con la stessa serie dell'ultima volta (↑ meglio, = uguale, ↓ peggio).
 - **Riepilogo**: punteggio, Super PR / PR Carico / PR Reps, livello e XP, durata, n° sessione, streak settimanale, ritmo ultimi 14 giorni.
-- **Tracking**: grafico del 1RM stimato e del carico max per esercizio, storico, serie a settimana.
-- **Report**: storico di tutti gli allenamenti.
+- **Progressi**: grafico del 1RM stimato e del carico max per esercizio, storico, serie a settimana.
 - **Nutrizione**: promemoria dei macro per tipo di giornata (Giorno A · ON: 1723 kcal, P 120, C 198, G 50), integratori quotidiani con spunta, extra integrazione.
 
 ## Uso

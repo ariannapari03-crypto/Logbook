@@ -204,7 +204,7 @@ function go(name, p = {}) { view = { name, p }; render(); window.scrollTo(0, 0);
 
 const NAV = [
   ['home', 'home', 'Home'], ['today', 'chart', 'Tracking'], ['fab', 'dumbbell', ''],
-  ['nutrition', 'apple', 'Nutrizione'], ['report', 'report', 'Report'],
+  ['nutrition', 'apple', 'Nutrizione'], ['progress', 'trend', 'Progressi'],
 ];
 function renderNav(show) {
   const nav = document.getElementById('nav');
@@ -617,8 +617,7 @@ function vTracking() {
   S.sessions.forEach((s) => { const wk = weeks.find((w) => w.k === weekKey(s.start)); if (wk) wk.n += s.exercises.reduce((a, x) => a + x.sets.length, 0); });
   const maxN = Math.max(1, ...weeks.map((w) => w.n));
   return `${topbar()}
-  <button class="round-btn" data-a="nav" data-v="report">${ic('left')}</button>
-  <div class="w-title" style="margin-top:16px">Progressi esercizi</div>
+  <div class="w-title" style="margin-top:0">Progressi</div>
   <select class="select" data-a="track-sel">${workouts().map((w) => `<optgroup label="${esc(w.name)}">${w.exercises.map((e) => `<option value="${e.id}" ${e.id === exId ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select>
   <div class="stat-row">
     <div class="stat"><div class="k">Carico max</div><div class="v">${best.any ? fmt(best.kg) : '–'} <small>kg</small></div></div>
@@ -973,7 +972,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 if (S.active) view = { name: 'session', p: {} };
 render();
 tick = setInterval(onTick, 500);
-const APP_VERSION = '4';
+const APP_VERSION = '5';
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
   // quando arriva una nuova versione, ricarica una volta da solo
