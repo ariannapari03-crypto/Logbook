@@ -1,18 +1,17 @@
-// Cache offline: l'app funziona anche senza rete in palestra.
-const CACHE = 'logbook-v2';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
+// Cache offline. Rete sempre per prima, senza cache HTTP, così gli aggiornamenti arrivano subito.
+const CACHE = 'logbook-v3';
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
-  self.clients.claim();
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  // rete prima (per avere sempre l'ultima versione), cache se offline
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const same = new URL(req.url).origin === location.origin;
   e.respondWith(
-    fetch(e.request).then((r) => {
-      if (r.ok && new URL(e.request.url).origin === location.origin) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, cp)); }
+    fetch(same ? new Request(req, { cache: 'no-store' }) : req).then((r) => {
+      if (r.ok && same) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); }
       return r;
-    }).catch(() => caches.match(e.request).then((r) => r || caches.match('index.html')))
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))
   );
 });

@@ -809,7 +809,7 @@ function sheetSettings() {
     <div class="btn-row"><button class="btn sec" data-a="export">Esporta backup</button><button class="btn sec" data-a="import">Importa backup</button></div>
     <input type="file" id="import-file" accept="application/json,.json" class="hidden">
     <div class="btn-row"><button class="btn red" data-a="reset">Ripristina tutto</button></div>
-    <div class="sub" style="font-size:13px">I dati sono salvati solo su questo dispositivo. Esporta un backup ogni tanto.</div>
+    <div class="sub" style="font-size:13px">I dati sono salvati solo su questo dispositivo. Esporta un backup ogni tanto.<br>Versione app: ${APP_VERSION}</div>
   </div>`);
 }
 function sheetWorkoutEdit(wId) {
@@ -997,4 +997,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 if (S.active) view = { name: 'session', p: {} };
 render();
 tick = setInterval(onTick, 500);
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+const APP_VERSION = '3';
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+  // quando arriva una nuova versione, ricarica una volta da solo
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && !S.active) { reloaded = true; location.reload(); } });
+}

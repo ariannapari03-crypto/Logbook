@@ -97,7 +97,8 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
 .ex-idx { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 600; font-size: 15px; flex: none; }
 .ex-body { flex: 1; min-width: 0; }
 .ex-name { font-size: 15.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.1px; }
-.ex-meta { font-size: 13.5px; color: var(--muted); margin-top: 4px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ex-meta { font-size: 13.5px; color: var(--muted); margin-top: 4px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+.ex-meta .tag { flex: none; }
 .ex-meta .dot { color: var(--muted2); font-size: 11px; }
 .ex-chev { color: var(--muted2); display: grid; }
 .ex-chev svg { width: 18px; height: 18px; }
