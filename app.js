@@ -41,6 +41,7 @@ const P = {
   ticket: '<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M9 10h6M9 14h4"/>',
   drop: '<path d="M12 2.5c2.5 3.6 6 7.6 6 11.5a6 6 0 0 1-12 0c0-3.9 3.5-7.9 6-11.5z"/>',
   equal: '<path d="M5 9h14M5 15h14"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${P[n] || ''}</svg>`;
 
@@ -218,14 +219,22 @@ function topbar() {
     <div class="brand-ic">${ic('dumbbell')}</div>
     <div class="brand">Logbook</div><span class="beta">BETA</span>
     <div class="sp"></div>
+    ${bellHtml()}
     <button class="avatar" data-a="settings">${esc((S.settings.name || 'A')[0].toUpperCase())}</button>
   </div>`;
+}
+
+function bellHtml() {
+  const k = dateKey(new Date());
+  const left = S.nutrition.supplements.filter((s) => !(S.nutrition.taken[k] || []).includes(s.id)).length;
+  return `<button class="bell" data-a="n-supp" data-k="${k}" aria-label="Integratori da prendere">${ic('bell')}${left ? `<b>${left}</b>` : ''}</button>`;
 }
 
 function render() {
   const app = document.getElementById('app');
   const full = view.name === 'session' || view.name === 'summary';
   app.classList.toggle('no-nav', full);
+  document.body.className = `v-${view.name}`;
   renderNav(!full);
   const fn = { home: vHome, program: vProgram, session: vSession, summary: vSummary, tracking: vTracking, nutrition: vNutrition, report: vReport }[view.name] || vHome;
   app.innerHTML = fn();
@@ -272,8 +281,8 @@ function vHome() {
 /* ============================== Programma ============================== */
 function ringSvg(val, max, color) {
   const r = 30, c = 2 * Math.PI * r, f = Math.min(1, val / max);
-  return `<svg viewBox="0 0 70 70"><circle cx="35" cy="35" r="${r}" fill="none" stroke="#1d2027" stroke-width="5"/>
-    <circle cx="35" cy="35" r="${r}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c * f} ${c}"/></svg>`;
+  return `<svg viewBox="0 0 70 70"><circle cx="35" cy="35" r="${r}" fill="none" stroke="#1f2228" stroke-width="4.2"/>
+    <circle cx="35" cy="35" r="${r}" fill="none" stroke="${color}" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="${c * f} ${c}"/></svg>`;
 }
 function exCardHtml(e, i, inJs) {
   const col = COLORS[i % 6];
@@ -415,17 +424,17 @@ function sxCard(x, i) {
       <button data-a="note-expand" data-ex="${x.exId}">${ic('expand')}</button>
       <button data-a="flag" data-ex="${x.exId}" class="${S.exFlags[x.exId] ? 'flag-on' : ''}">${ic('alert')}</button>
     </div>
-    <div class="sets">${x.sets.map((s, j) => setHtml(i, j, s, prev?.sets[j], e)).join('')}</div>
+    <div class="sets">${x.sets.map((s, j) => setHtml(i, j, s, prev?.sets[j], e, j === x.sets.findIndex((z) => !z.done))).join('')}</div>
     ${allDone ? `<button class="cta ghost" data-a="sx-toggle" data-i="${i}">Chiudi ${ic('up')}</button>` : ''}
   </section>`;
 }
-function setHtml(i, j, s, p, e) {
+function setHtml(i, j, s, p, e, active) {
   const c = s.done ? compareSet(s, p) : null;
   const cmpIc = c === 'up' ? `<span class="up">${ic('upRight')}</span>` : c === 'dn' ? `<span class="dn">${ic('downRight')}</span>` : c === 'eq' ? '<span class="eq">=</span>' : '<span>—</span>';
   const rest = restTimer && restTimer.i === i && restTimer.j === j;
   const phReps = p && p.reps != null ? fmt(p.reps) : String(repRange(e).hi || '');
   const phKg = p && p.kg != null ? fmt(p.kg) : '';
-  return `<div class="set" id="set-${i}-${j}">
+  return `<div class="set ${s.done ? 'is-done' : ''}" id="set-${i}-${j}">
     <div class="set-top">
       <button class="set-check ${s.done ? 'done' : ''}" data-a="set-done" data-i="${i}" data-j="${j}">${s.done ? ic('check') : j + 1}</button>
       <div class="seg">
@@ -436,12 +445,12 @@ function setHtml(i, j, s, p, e) {
     </div>
     <div class="fields">
       <div class="fld"><label>RIPETIZIONI</label>
-        <div class="stepper ${s.reps == null && !s.done ? '' : 'pending'}"><input inputmode="decimal" data-i="${i}" data-j="${j}" data-f="reps" value="${fmt(s.reps)}" placeholder="${phReps}">
+        <div class="stepper ${active ? 'pending' : ''}"><input inputmode="decimal" data-i="${i}" data-j="${j}" data-f="reps" value="${fmt(s.reps)}" placeholder="${phReps}">
           <div class="arr"><button data-a="step" data-i="${i}" data-j="${j}" data-f="reps" data-d="1">${ic('up')}</button><button data-a="step" data-i="${i}" data-j="${j}" data-f="reps" data-d="-1">${ic('down')}</button></div></div></div>
       <div class="fld"><label>PESO (KG) <button class="bulb" data-a="suggest" data-i="${i}" data-j="${j}" aria-label="Suggerimento">${ic('bulb')}</button></label>
-        <div class="stepper ${s.kg == null && !s.done ? '' : 'pending'}"><input inputmode="decimal" data-i="${i}" data-j="${j}" data-f="kg" value="${fmt(s.kg)}" placeholder="${phKg}">
+        <div class="stepper ${active ? 'pending' : ''}"><input inputmode="decimal" data-i="${i}" data-j="${j}" data-f="kg" value="${fmt(s.kg)}" placeholder="${phKg}">
           <div class="arr"><button data-a="step" data-i="${i}" data-j="${j}" data-f="kg" data-d="1">${ic('up')}</button><button data-a="step" data-i="${i}" data-j="${j}" data-f="kg" data-d="-1">${ic('down')}</button></div></div></div>
-      <button class="rpe ${s.done || s.rpe ? '' : 'off'}" data-a="rpe" data-i="${i}" data-j="${j}">RPE ${s.rpe ? fmt(s.rpe) : '–'}</button>
+      <button class="rpe ${s.done || s.rpe ? '' : 'off'}" data-a="rpe" data-i="${i}" data-j="${j}">RPE ${s.rpe ? fmt(s.rpe) : '—'}</button>
     </div>
   </div>`;
 }
@@ -549,7 +558,7 @@ function finishSession() {
 function vSummary() {
   const s = S.sessions.find((x) => x.id === view.p.id) || sessionsSorted()[0];
   if (!s) return vHome();
-  const r = 100, c = 2 * Math.PI * r;
+  const r = 104, c = 2 * Math.PI * r;
   const xp = totalXP(); const lv = levelFor(xp);
   const before = levelFor(view.p.xpBefore ?? xp - s.xp);
   const up = lv.idx > before.idx;
@@ -563,19 +572,19 @@ function vSummary() {
   return `<div class="sum">
     <button class="sum-share" data-a="share" data-id="${s.id}">${ic('share')}</button>
     <div class="score">
-      <svg class="r" viewBox="0 0 230 230"><circle cx="115" cy="115" r="${r}" fill="none" stroke="#1c2230" stroke-width="12"/>
-      <circle cx="115" cy="115" r="${r}" fill="none" stroke="#0a66ff" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(c * s.score) / 100} ${c}"/></svg>
+      <svg class="r" viewBox="0 0 230 230"><circle cx="115" cy="115" r="${r}" fill="none" stroke="#1c2433" stroke-width="10.5"/>
+      <circle cx="115" cy="115" r="${r}" fill="none" stroke="#1463ff" stroke-width="10.5" stroke-linecap="round" stroke-dasharray="${(c * s.score) / 100} ${c}"/></svg>
       <div class="in">${ic('trophy')}<b>${s.score}</b></div>
     </div>
     <div class="pr-chips">
-      <span class="pr-chip ${s.prs.super ? 'super' : ''}">${s.prs.super} Super PR</span>
-      <span class="pr-chip">${s.prs.load} PR Carico</span>
-      <span class="pr-chip">${s.prs.reps} PR Reps</span>
+      <span class="pr-chip ${s.prs.super ? 'super' : ''}"><b>${s.prs.super}</b> Super PR</span>
+      <span class="pr-chip"><b>${s.prs.load}</b> PR Carico</span>
+      <span class="pr-chip"><b>${s.prs.reps}</b> PR Reps</span>
     </div>
     <h1>${greet}, ${esc(S.settings.name)}!</h1>
     <div class="sub">Allenamento completato</div>
   </div>
-  <div class="card mt">
+  <div class="card glass mt">
     <div class="lvl"><div class="lvl-badge">${lv.cur.n}</div>
       <div><div class="k">LIVELLO</div><div class="n">${lv.cur.name}${up ? ic('upRight') : ''}</div></div>
       <div class="xp"><b>${s.xp}</b><span>XP OGGI</span></div></div>
@@ -583,21 +592,22 @@ function vSummary() {
     <div class="xpl"><span>${lv.cur.name}</span><span>${lv.next ? `${xp} / ${lv.next.xp} XP verso ${lv.next.name}` : `${xp} XP · livello massimo`}</span></div>
   </div>
   <div class="stat-row">
-    <div class="stat">${ic('clock')}<div class="k">Durata</div><div class="v">${dur} <small>min</small></div></div>
-    <div class="stat">${ic('calendar')}<div class="k">Sessione</div><div class="v">${nth}ª <small>volta</small></div></div>
-    <div class="stat"><span style="color:var(--green2)">${ic('trend')}</span><div class="k">Vs prec.</div><div class="v" style="color:${diff == null ? 'inherit' : diff <= 0 ? 'var(--green2)' : 'var(--amber)'}">${diff == null ? '–' : `${diff > 0 ? '+' : ''}${diff} min`}</div></div>
+    <div class="stat glass">${ic('clock')}<div class="k">Durata</div><div class="v">${dur} <small>min</small></div></div>
+    <div class="stat glass">${ic('calendar')}<div class="k">Sessione</div><div class="v">${nth}ª <small>volta</small></div></div>
+    <div class="stat glass"><span style="color:var(--green2)">${ic('trend')}</span><div class="k">Vs prec.</div><div class="v" style="color:${diff == null ? 'inherit' : diff <= 0 ? 'var(--green2)' : 'var(--amber)'}">${diff == null ? '–' : `${diff > 0 ? '+' : ''}${diff} min`}</div></div>
   </div>
-  <div class="card mt streak">
-    <div class="ic"><svg viewBox="0 0 24 24" width="40" height="40"><path d="${P.flame.match(/d="([^"]+)"/)[1]}" fill="#5cc8dc"/><path d="M12 13c.6 1.5 2.2 2.3 2.2 4.2a2.2 2.2 0 0 1-4.4 0c0-1.3.9-2 1.4-2.6.2.6.5 1 .8 1.2V13z" fill="#bff0f7"/></svg></div>
-    <div><div class="k">STREAK</div><div class="v"><b>${st}</b>settimane consecutive</div></div>
+  <div class="card glass mt streak">
+    <div class="ic"><svg viewBox="0 0 24 24" width="34" height="34"><path d="${P.flame.match(/d="([^"]+)"/)[1]}" fill="#5cc8dc"/><path d="M12 13c.6 1.5 2.2 2.3 2.2 4.2a2.2 2.2 0 0 1-4.4 0c0-1.3.9-2 1.4-2.6.2.6.5 1 .8 1.2V13z" fill="#bff0f7"/></svg></div>
+    <div><div class="k">STREAK</div><div class="v"><b>${st}</b>${st === 1 ? 'settimana consecutiva' : 'settimane consecutive'}</div></div>
     ${months >= 1 ? `<span class="badge">${months} ${months === 1 ? 'MESE' : 'MESI'}</span>` : ''}
   </div>
-  <div class="card mt streak ritmo">
+  <div class="card glass mt streak ritmo">
     <div class="ic">${ic('activity')}</div>
     <div><div class="k">RITMO</div><div class="v"><b>${rh.label}</b></div></div>
     <div class="r"><span>ULTIMI 14G</span><b>${rh.n}<small>/${rh.t}</small></b></div>
   </div>
-  <div class="card mt">${s.exercises.map((x) => `<div class="hist-row"><div class="d"><span>${esc(x.name)}</span></div>
+  <div class="section-label">Dettaglio</div>
+  <div class="card glass">${s.exercises.map((x) => `<div class="hist-row"><div class="d"><span>${esc(x.name)}</span></div>
     <div class="s">${x.sets.map((st2) => `<span class="${st2.pr ? 'pr' : ''}">${fmt(st2.reps)} × ${fmt(st2.kg)} kg${st2.pr ? ' ★' : ''}</span>`).join('')}</div></div>`).join('')}</div>
   <div class="sticky-cta"><button class="cta" data-a="nav" data-v="home">Continua ${ic('right')}</button></div>`;
 }
@@ -665,7 +675,7 @@ function sessCard(s) {
   const dur = Math.round((s.end - s.start) / 60000);
   const n = s.exercises.reduce((a, x) => a + x.sets.length, 0);
   return `<button class="card sess-card" data-a="sess-open" data-id="${s.id}">
-    <div class="mini-ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="${r}" fill="none" stroke="#1c2230" stroke-width="4"/><circle cx="26" cy="26" r="${r}" fill="none" stroke="#0a66ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(c * s.score) / 100} ${c}"/></svg><b>${s.score}</b></div>
+    <div class="mini-ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="${r}" fill="none" stroke="#1c2433" stroke-width="3.5"/><circle cx="26" cy="26" r="${r}" fill="none" stroke="#1463ff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${(c * s.score) / 100} ${c}"/></svg><b>${s.score}</b></div>
     <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(s.workoutName)}</div><div class="m">${fmtDate(s.start)} · ${dur} min · ${n} serie</div>
       <div class="mini-chips">${s.prs.super ? `<span class="super">${s.prs.super} Super PR</span>` : ''}${s.prs.load ? `<span>${s.prs.load} PR Carico</span>` : ''}${s.prs.reps ? `<span>${s.prs.reps} PR Reps</span>` : ''}<span>+${s.xp} XP</span></div></div>
     <span class="ex-chev">${ic('right')}</span></button>`;
@@ -885,7 +895,7 @@ document.addEventListener('click', (ev) => {
       const base = s[d.f] ?? num(inp?.placeholder) ?? 0;
       const st = d.f === 'kg' ? (f ? stepOf(f.e) : 2.5) : 1;
       s[d.f] = Math.max(0, Math.round((base + st * +d.d) * 100) / 100);
-      save(); if (inp) inp.value = fmt(s[d.f]); inp?.closest('.stepper').classList.add('pending'); break;
+      save(); if (inp) inp.value = fmt(s[d.f]); break;
     }
     case 'suggest': {
       const sg = suggestion(i, j); if (!sg) { toast('Nessuno storico: inserisci i valori'); break; }
@@ -967,7 +977,6 @@ document.addEventListener('input', (ev) => {
   if (t.dataset.f && S.active) {
     const s = S.active.exercises[+t.dataset.i].sets[+t.dataset.j];
     s[t.dataset.f] = num(t.value); save();
-    t.closest('.stepper').classList.toggle('pending', t.value !== '');
   } else if (t.dataset.note) { S.exNotes[t.dataset.note] = t.value; save(); }
 });
 document.addEventListener('change', (ev) => {

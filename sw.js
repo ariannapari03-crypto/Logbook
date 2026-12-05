@@ -1,5 +1,5 @@
 // Cache offline: l'app funziona anche senza rete in palestra.
-const CACHE = 'logbook-v1';
+const CACHE = 'logbook-v2';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
