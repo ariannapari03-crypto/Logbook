@@ -895,11 +895,16 @@ document.addEventListener('click', (ev) => {
     case 'note-expand': openSheet(`<h3>Nota personale</h3><div class="form"><textarea id="note-big" style="min-height:200px">${esc(S.exNotes[d.ex] || '')}</textarea><button class="btn" data-a="note-save" data-ex="${d.ex}">Salva</button></div>`); break;
     case 'note-save': S.exNotes[d.ex] = val('note-big'); save(); closeSheet(); render(); break;
     case 'finish': {
+      const doneN = A.exercises.reduce((n, x) => n + x.sets.filter((s) => s.done).length, 0);
+      if (!doneN) {
+        if (confirm('Nessuna serie completata.\nChiudere l\'allenamento senza salvarlo?')) { S.active = null; restTimer = null; save(); if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } go('workout'); toast('Allenamento chiuso, nulla salvato'); }
+        break;
+      }
       const left = A.exercises.reduce((n, x) => n + x.sets.filter((s) => !s.done).length, 0);
       if (left && !confirm(`Mancano ${left} serie. Terminare comunque?`)) break;
       finishSession(); break;
     }
-    case 'discard': if (confirm('Annullare l\'allenamento? Le serie inserite andranno perse.')) { S.active = null; restTimer = null; save(); go('home'); } break;
+    case 'discard': if (confirm('Annullare l\'allenamento? Le serie inserite andranno perse.')) { S.active = null; restTimer = null; save(); go('workout'); } break;
     case 'share': {
       const s = S.sessions.find((x) => x.id === d.id);
       const txt = `${s.workoutName} – ${fmtDate(s.start)}\nPunteggio ${s.score} · ${Math.round((s.end - s.start) / 60000)} min\n${s.prs.super} Super PR · ${s.prs.load} PR Carico · ${s.prs.reps} PR Reps\n\n` +
@@ -972,7 +977,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 if (S.active) view = { name: 'session', p: {} };
 render();
 tick = setInterval(onTick, 500);
-const APP_VERSION = '5';
+const APP_VERSION = '6';
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
   // quando arriva una nuova versione, ricarica una volta da solo
