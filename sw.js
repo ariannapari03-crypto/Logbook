@@ -1,5 +1,5 @@
 // Cache offline. Rete sempre per prima, senza cache HTTP, così gli aggiornamenti arrivano subito.
-const CACHE = 'logbook-v3';
+const CACHE = 'logbook-v4';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

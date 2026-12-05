@@ -83,7 +83,7 @@ function load() {
   } catch (e) { /* ignora */ }
   return seed();
 }
-let S = load();
+let S = migrate(load());
 const save = () => localStorage.setItem(LS_KEY, JSON.stringify(S));
 
 /* ============================== Utility ============================== */
@@ -170,7 +170,7 @@ function classifyPRs(session) {
   return out;
 }
 
-const totalXP = () => S.sessions.reduce((a, s) => a + (s.xp || 0), 0);
+const totalXP = () => (S.settings.xpBase || 0) + S.sessions.reduce((a, s) => a + (s.xp || 0), 0);
 function levelFor(xp) {
   let i = 0; while (i < LEVELS.length - 1 && xp >= LEVELS[i + 1].xp) i++;
   return { cur: LEVELS[i], next: LEVELS[i + 1] || null, idx: i };
@@ -191,6 +191,7 @@ function rhythm() {
   return { n, t, label };
 }
 function nextWorkout() {
+  if (S.nextOverride && findWorkout(S.nextOverride)) return findWorkout(S.nextOverride);
   const last = sessionsSorted()[0];
   if (!last) return workouts()[0];
   const i = workouts().findIndex((w) => w.id === last.workoutId);
@@ -202,7 +203,7 @@ let view = { name: 'home', p: {} };
 function go(name, p = {}) { view = { name, p }; render(); window.scrollTo(0, 0); }
 
 const NAV = [
-  ['home', 'home', 'Home'], ['tracking', 'chart', 'Tracking'], ['fab', 'dumbbell', ''],
+  ['home', 'home', 'Home'], ['today', 'chart', 'Tracking'], ['fab', 'dumbbell', ''],
   ['nutrition', 'apple', 'Nutrizione'], ['report', 'report', 'Report'],
 ];
 function renderNav(show) {
@@ -210,8 +211,8 @@ function renderNav(show) {
   nav.classList.toggle('hidden', !show);
   if (!show) return;
   nav.innerHTML = NAV.map(([k, i, l]) => k === 'fab'
-    ? `<button class="fab ${S.active ? 'live' : ''}" data-a="fab" aria-label="Allenamento">${ic(i)}</button>`
-    : `<button class="${view.name === k || (k === 'home' && view.name === 'program') ? 'on' : ''}" data-a="nav" data-v="${k}">${ic(i)}<span>${l}</span></button>`).join('');
+    ? `<button class="fab ${S.active ? 'live' : ''} ${['workout', 'program'].includes(view.name) ? 'on' : ''}" data-a="fab" aria-label="Allenamento">${ic(i)}</button>`
+    : `<button class="${view.name === k ? 'on' : ''}" data-a="nav" data-v="${k}">${ic(i)}<span>${l}</span></button>`).join('');
 }
 
 function topbar() {
@@ -226,7 +227,7 @@ function topbar() {
 
 function bellHtml() {
   const k = dateKey(new Date());
-  const left = S.nutrition.supplements.filter((s) => !(S.nutrition.taken[k] || []).includes(s.id)).length;
+  const left = suppsFor(k).filter((s) => !takenOn(k).includes(s.id)).length;
   return `<button class="bell" data-a="n-supp" data-k="${k}" aria-label="Integratori da prendere">${ic('bell')}${left ? `<b>${left}</b>` : ''}</button>`;
 }
 
@@ -236,46 +237,9 @@ function render() {
   app.classList.toggle('no-nav', full);
   document.body.className = `v-${view.name}`;
   renderNav(!full);
-  const fn = { home: vHome, program: vProgram, session: vSession, summary: vSummary, tracking: vTracking, nutrition: vNutrition, report: vReport }[view.name] || vHome;
+  const fn = { home: vHome, today: vToday, workout: vWorkout, program: vProgram, session: vSession, summary: vSummary, progress: vTracking, nutrition: vNutrition, report: vReport }[view.name] || vHome;
   app.innerHTML = fn();
   renderRestBar();
-}
-
-/* ============================== Home ============================== */
-function vHome() {
-  const nw = S.active ? findWorkout(S.active.workoutId) : nextWorkout();
-  const lv = levelFor(totalXP());
-  const st = streakWeeks();
-  const r = rhythm();
-  const last = sessionsSorted()[0];
-  const t = dayType(dateKey(new Date()));
-  return `${topbar()}
-  <div class="hello">Ciao, ${esc(S.settings.name)}</div>
-  <div class="sub">${fmtDate(new Date())} · Settimana ${programWeek()}</div>
-
-  <div class="card next-card mt">
-    <div class="k">${S.active ? 'ALLENAMENTO IN CORSO' : 'PROSSIMO ALLENAMENTO'}</div>
-    <div class="n">${esc(nw?.name || '-')}</div>
-    <div class="sub">${nw ? `${nw.exercises.length} esercizi · ${totalSets(nw)} serie · ~${nw.minutes} min` : ''}</div>
-    <button class="cta mt" data-a="${S.active ? 'resume' : 'start'}" data-w="${nw?.id}">${S.active ? 'Riprendi' : 'Inizia'} ${ic('right')}</button>
-    <button class="cta ghost" data-a="program" data-w="${nw?.id}">Vedi il programma</button>
-  </div>
-
-  <div class="stat-row">
-    <div class="stat">${ic('flame')}<div class="k">Streak</div><div class="v">${st} <small>sett.</small></div></div>
-    <div class="stat">${ic('activity')}<div class="k">Ritmo 14g</div><div class="v">${r.n}<small>/${r.t}</small></div></div>
-    <div class="stat">${ic('trophy')}<div class="k">Livello</div><div class="v">${lv.cur.n}</div></div>
-  </div>
-
-  <div class="section-label">Macro di oggi</div>
-  <button class="card row-btn" data-a="nav" data-v="nutrition">
-    <div class="grow"><div style="font-weight:700;font-size:20px">${t ? kcalOf(t) : 0} <span class="c-muted" style="font-weight:400;font-size:15px">kcal · ${t ? esc(t.name + ' · ' + t.tag) : ''}</span></div>
-    <div class="sub" style="margin-top:6px"><span style="color:#ec9440">P ${t?.p ?? 0}g</span> · <span style="color:#36c86f">C ${t?.c ?? 0}g</span> · <span style="color:#45b3ea">G ${t?.f ?? 0}g</span></div></div>
-    <span class="ex-chev">${ic('right')}</span>
-  </button>
-
-  <div class="section-label">Ultimo allenamento</div>
-  ${last ? sessCard(last) : `<div class="card empty">${ic('dumbbell')}<div>Nessun allenamento registrato.<br>Premi il pulsante blu per iniziare.</div></div>`}`;
 }
 
 /* ============================== Programma ============================== */
@@ -310,7 +274,7 @@ function vProgram() {
     ? `<div class="js-group"><div class="lbl">JUMP SET</div>${g.items.map(([e, i]) => exCardHtml(e, i, true)).join(`<div class="js-link">${ic('link')}</div>`)}</div>`
     : g.items.map(([e, i]) => exCardHtml(e, i, !!g.js)).join('')).join('');
   return `${topbar()}
-  <button class="round-btn" data-a="nav" data-v="home">${ic('left')}</button>
+  <button class="round-btn" data-a="nav" data-v="workout">${ic('left')}</button>
   <div class="tabs">${workouts().map((x) => `<button class="tab ${x.id === w.id ? 'on' : ''}" data-a="program" data-w="${x.id}">${esc(x.name)}</button>`).join('')}</div>
   <div class="week">SETTIMANA ${programWeek()}</div>
   <div class="w-title">${esc(w.name)}</div>
@@ -548,6 +512,7 @@ function finishSession() {
   const xpBefore = totalXP();
   S.sessions.push(sess);
   S.active = null;
+  S.nextOverride = null;
   restTimer = null;
   save();
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
@@ -581,7 +546,7 @@ function vSummary() {
       <span class="pr-chip"><b>${s.prs.load}</b> PR Carico</span>
       <span class="pr-chip"><b>${s.prs.reps}</b> PR Reps</span>
     </div>
-    <h1>${greet}, ${esc(S.settings.name)}!</h1>
+    <h1>${greet}, ${esc(S.settings.name.toUpperCase())}!</h1>
     <div class="sub">Allenamento completato</div>
   </div>
   <div class="card glass mt">
@@ -652,7 +617,8 @@ function vTracking() {
   S.sessions.forEach((s) => { const wk = weeks.find((w) => w.k === weekKey(s.start)); if (wk) wk.n += s.exercises.reduce((a, x) => a + x.sets.length, 0); });
   const maxN = Math.max(1, ...weeks.map((w) => w.n));
   return `${topbar()}
-  <div class="w-title" style="margin-top:0">Tracking</div>
+  <button class="round-btn" data-a="nav" data-v="report">${ic('left')}</button>
+  <div class="w-title" style="margin-top:16px">Progressi esercizi</div>
   <select class="select" data-a="track-sel">${workouts().map((w) => `<optgroup label="${esc(w.name)}">${w.exercises.map((e) => `<option value="${e.id}" ${e.id === exId ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select>
   <div class="stat-row">
     <div class="stat"><div class="k">Carico max</div><div class="v">${best.any ? fmt(best.kg) : '–'} <small>kg</small></div></div>
@@ -688,6 +654,7 @@ function vReport() {
   let lastMonth = '';
   return `${topbar()}
   <div class="w-title" style="margin-top:0">Report</div>
+  <button class="card row-btn" data-a="nav" data-v="progress" style="margin-bottom:12px"><span class="c-blue">${ic('trend')}</span><span class="grow" style="font-weight:600">Progressi esercizi</span>${ic('right')}</button>
   <div class="stat-row" style="margin-top:0">
     <div class="stat"><div class="k">Sessioni</div><div class="v">${inMonth.length}</div><div class="sub" style="font-size:12px">questo mese</div></div>
     <div class="stat"><div class="k">Volume</div><div class="v">${fmt(Math.round(vol / 100) / 10)} <small>t</small></div><div class="sub" style="font-size:12px">questo mese</div></div>
@@ -723,29 +690,30 @@ function vNutrition() {
   const kc = { p: t ? t.p * 4 : 0, c: t ? t.c * 4 : 0, f: t ? t.f * 9 : 0 };
   const maxK = Math.max(1, kc.p, kc.c, kc.f);
   const bars = (v) => Array.from({ length: 15 }, (_, i) => `<i class="${i < Math.round((v / maxK) * 15) ? 'on' : ''}"></i>`).join('');
-  const sections = [...new Set(N.extras.map((e) => e.section))];
-  const taken = (N.taken[k] || []).length;
+  const ex = extrasFor(k);
+  const sections = [...new Set(ex.map((e) => e.section))];
+  const taken = takenOn(k).length;
   return `${topbar()}
   <div class="n-top">
     <div class="date-pill">
       <button data-a="n-day" data-d="-1">${ic('left')}</button>
-      <button class="mid" data-a="n-type" data-k="${k}"><b><span class="txt">${fmtDate(d)}</span>${isToday ? '<i></i>' : ''}${ic('down')}</b><span>${t ? esc(`${t.name} · ${t.tag}`) : 'Nessun piano'}</span></button>
+      <button class="mid" data-a="n-type" data-k="${k}"><b><span class="txt">${fmtDate(d)}</span>${isToday ? '<i></i>' : ''}${ic('down')}</b><span>${t ? esc(`${t.name} · ${onoff(k)}`) : 'Nessun piano'}</span></button>
       <button data-a="n-day" data-d="1">${ic('right')}</button>
     </div>
-    <div class="act-pill"><button class="or" data-a="n-supp" data-k="${k}">${ic('ticket')}</button><button data-a="n-types">${ic('plus')}</button></div>
+    <div class="act-pill"><button class="or" data-a="n-supp" data-k="${k}">${ic('pillbox')}</button><button data-a="n-types">${ic('plus')}</button></div>
   </div>
   <div class="card kcal-card">
     <div class="kcal">${ic('flame')}<b>${t ? kcalOf(t) : 0}</b><span>kcal</span></div>
     <div class="macro m-p"><span class="l">Proteine</span><div class="bars">${bars(kc.p)}</div><span class="v">${t?.p ?? 0}<small>g</small></span></div>
     <div class="macro m-c"><span class="l">Carbo</span><div class="bars">${bars(kc.c)}</div><span class="v">${t?.c ?? 0}<small>g</small></span></div>
     <div class="macro m-f"><span class="l">Grassi</span><div class="bars">${bars(kc.f)}</div><span class="v">${t?.f ?? 0}<small>g</small></span></div>
-    <button class="integr row-btn" data-a="n-supp" data-k="${k}">${ic('pills')}<span class="grow">${N.supplements.length} integratori oggi${N.supplements.length ? ` <span class="c-muted" style="font-weight:400">· ${taken} presi</span>` : ''}</span>${ic('right')}</button>
+    <button class="integr row-btn" data-a="n-supp" data-k="${k}">${ic('pills')}<span class="grow">${integrCount(k)} integratori ${isToday ? 'oggi' : ''}${taken ? ` <span class="c-muted" style="font-weight:400">· ${taken} presi</span>` : ''}</span>${ic('right')}</button>
   </div>
   <div class="divider-label">EXTRA</div>
   <div class="card extra-card">
     <div class="extra-h"><div class="ic">${ic('jar')}</div>Extra integrazione</div>
     ${sections.map((sec) => `<div class="ex-sec">${esc(sec)}</div>
-      ${N.extras.filter((e) => e.section === sec).map((e) => `<button class="ex-item" data-a="extra-open" data-id="${e.id}"><i style="background:var(--${e.color || 'blue'})"></i><span class="grow">${esc(e.name)}</span>${e.showMacros ? '<span class="vm">Vedi Macros</span>' : ''}</button>`).join('')}`).join('')}
+      ${ex.filter((e) => e.section === sec).map((e) => `<button class="ex-item" data-a="extra-open" data-id="${e.id}"><i style="background:var(--${e.color || 'blue'})"></i><span class="grow">${esc(e.name)}</span>${e.showMacros ? '<span class="vm">Vedi Macros</span>' : ''}</button>`).join('')}`).join('')}
     <button class="cta ghost" style="padding:8px" data-a="extra-open" data-id="">${ic('plus')} Aggiungi</button>
   </div>`;
 }
@@ -754,14 +722,16 @@ function sheetDayType(k) {
   openSheet(`<h3>${fmtDate(new Date(k))}</h3>
     ${N.types.map((t) => `<button class="list-item row-btn" data-a="n-settype" data-k="${k}" data-id="${t.id}">
       <span class="chk ${cur && cur.id === t.id ? 'on' : ''}">${cur && cur.id === t.id ? ic('check') : ''}</span>
-      <div class="grow">${esc(t.name)} · ${esc(t.tag)}<small>${kcalOf(t)} kcal · P ${t.p} · C ${t.c} · G ${t.f}</small></div></button>`).join('')}
-    <div class="btn-row mt"><button class="btn sec" data-a="n-types">Gestisci tipi di giornata</button></div>`);
+      <div class="grow">${esc(t.name)}<small>${kcalOf(t)} kcal · P ${t.p} · C ${t.c} · G ${t.f}</small></div></button>`).join('')}
+    <div class="section-label" style="margin:16px 0 8px">Tipo di giornata</div>
+    <div class="btn-row"><button class="btn ${onoff(k) === 'ON' ? '' : 'sec'}" data-a="n-onoff" data-k="${k}" data-v="ON">ON · Allenamento</button><button class="btn ${onoff(k) === 'OFF' ? '' : 'sec'}" data-a="n-onoff" data-k="${k}" data-v="OFF">OFF · Riposo</button></div>
+    <div class="btn-row mt"><button class="btn sec" data-a="n-types">Gestisci macro</button></div>`);
 }
 function sheetTypes() {
   const N = S.nutrition;
   openSheet(`<h3>Tipi di giornata</h3><div class="form" id="types-form">
     ${N.types.map((t) => `<div class="card" data-type="${t.id}" style="padding:14px">
-      <div class="row"><label>Nome<input data-k="name" value="${esc(t.name)}"></label><label>Etichetta<input data-k="tag" value="${esc(t.tag)}" placeholder="ON / OFF"></label></div>
+      <label>Nome<input data-k="name" value="${esc(t.name)}"></label>
       <div class="row3" style="margin-top:10px"><label>Proteine (g)<input data-k="p" inputmode="decimal" value="${t.p}"></label><label>Carbo (g)<input data-k="c" inputmode="decimal" value="${t.c}"></label><label>Grassi (g)<input data-k="f" inputmode="decimal" value="${t.f}"></label></div>
       <label style="margin-top:10px">Kcal (vuoto = calcolate dai macro)<input data-k="kcal" inputmode="numeric" value="${t.kcal || ''}" placeholder="${Math.round(t.p * 4 + t.c * 4 + t.f * 9)}"></label>
       <button class="btn red sm" style="margin-top:10px" data-a="type-del" data-id="${t.id}">${ic('trash')} Elimina</button></div>`).join('')}
@@ -804,7 +774,12 @@ function sheetSettings() {
     <label>Nome<input id="s-name" value="${esc(st.name)}"></label>
     <div class="row"><label>Inizio programma (settimana 1)<input id="s-start" type="date" value="${st.programStart}"></label><label>Obiettivo sessioni / 14 giorni<input id="s-t14" inputmode="numeric" value="${st.target14}"></label></div>
     <div class="row"><label>Recupero predefinito (s)<input id="s-rest" inputmode="numeric" value="${st.restDefault}"></label><label>Incremento kg predefinito<input id="s-step" inputmode="decimal" value="${fmt(st.kgStep)}"></label></div>
+    <div class="row"><label>Allenamenti / settimana<input id="s-wt" inputmode="numeric" value="${st.weekTarget}"></label><label>Sessioni / mese<input id="s-mt" inputmode="numeric" value="${st.monthTarget}"></label></div>
+    <div class="row"><label>Obiettivo passi<input id="s-sg" inputmode="numeric" value="${st.stepGoal}"></label><label>XP di partenza<input id="s-xp" inputmode="numeric" value="${st.xpBase}"></label></div>
     <button class="btn" data-a="settings-save">Salva</button>
+    <div class="section-label" style="margin:14px 0 4px">Foto "Prossima sessione"</div>
+    <div class="btn-row"><button class="btn sec" data-a="session-img">Scegli foto</button>${st.sessionImg ? '<button class="btn red sm" data-a="session-img-del">Rimuovi</button>' : ''}</div>
+    <input type="file" id="img-file" accept="image/*" class="hidden">
     <div class="section-label" style="margin:14px 0 4px">Backup dati</div>
     <div class="btn-row"><button class="btn sec" data-a="export">Esporta backup</button><button class="btn sec" data-a="import">Importa backup</button></div>
     <input type="file" id="import-file" accept="application/json,.json" class="hidden">
@@ -837,7 +812,7 @@ document.addEventListener('click', (ev) => {
   const A = S.active;
   switch (a) {
     case 'nav': if (d.v === 'nutrition') view.p = {}; go(d.v); break;
-    case 'fab': if (S.active) go('session'); else go('program', { w: nextWorkout()?.id }); break;
+    case 'fab': go('workout'); break;
     case 'program': go('program', { w: d.w }); break;
     case 'start': startSession(d.w); break;
     case 'resume': go('session'); break;
@@ -871,7 +846,7 @@ document.addEventListener('click', (ev) => {
     case 'w-save': { const w = findWorkout(d.w); w.name = val('w-name').trim() || w.name; w.minutes = parseInt(val('w-min'), 10) || w.minutes; save(); closeSheet(); render(); break; }
     case 'w-new': { const w = { id: uid(), name: 'Nuova scheda', minutes: 60, exercises: [] }; workouts().push(w); save(); closeSheet(); go('program', { w: w.id }); break; }
     case 'w-del': { if (!confirm('Eliminare questa scheda?')) break; S.program.workouts = workouts().filter((x) => x.id !== d.w); save(); closeSheet(); go('program'); break; }
-    case 'track-ex': closeSheet(); if (view.name === 'session') { sheetExercise(d.ex); } else go('tracking', { ex: d.ex }); break;
+    case 'track-ex': closeSheet(); if (view.name === 'session') { sheetExercise(d.ex); } else go('progress', { ex: d.ex }); break;
 
     // sessione
     case 'set-done': {
@@ -944,13 +919,13 @@ document.addEventListener('click', (ev) => {
     case 'n-type': sheetDayType(d.k); break;
     case 'n-settype': S.nutrition.days[d.k] = d.id; save(); closeSheet(); render(); break;
     case 'n-types': sheetTypes(); break;
-    case 'type-add': readTypesForm(); S.nutrition.types.push({ id: uid(), name: 'Giorno B', tag: 'OFF', p: 120, c: 150, f: 55 }); save(); sheetTypes(); break;
+    case 'type-add': readTypesForm(); S.nutrition.types.push({ id: uid(), name: 'Giorno B', p: 120, c: 150, f: 55 }); save(); sheetTypes(); break;
     case 'type-del': if (S.nutrition.types.length > 1 && confirm('Eliminare questo tipo di giornata?')) { readTypesForm(); S.nutrition.types = S.nutrition.types.filter((t) => t.id !== d.id); save(); sheetTypes(); render(); } break;
     case 'types-save': readTypesForm(); save(); closeSheet(); render(); toast('Macro salvati'); break;
-    case 'n-supp': sheetSupp(d.k); break;
-    case 'supp-add': { const n = val('supp-name').trim(); if (!n) break; S.nutrition.supplements.push({ id: uid(), name: n, dose: val('supp-dose').trim() }); save(); sheetSupp(d.k); render(); break; }
-    case 'supp-del': S.nutrition.supplements = S.nutrition.supplements.filter((s) => s.id !== d.id); save(); sheetSupp(d.k); render(); break;
-    case 'supp-take': { const tk = S.nutrition.taken[d.k] || (S.nutrition.taken[d.k] = []); const ix = tk.indexOf(d.id); if (ix >= 0) tk.splice(ix, 1); else tk.push(d.id); save(); sheetSupp(d.k); render(); break; }
+    case 'n-supp': sheetIntegr(d.k); break;
+    case 'supp-add': { const n = val('supp-name').trim(); if (!n) break; S.nutrition.supplements.push({ id: uid(), name: n, dose: val('supp-dose').trim(), group: (val('supp-group').trim() || 'PASTO 1').toUpperCase(), when: val('supp-when') || 'all' }); save(); sheetSuppEdit(d.k); render(); break; }
+    case 'supp-del': S.nutrition.supplements = S.nutrition.supplements.filter((s) => s.id !== d.id); save(); sheetSuppEdit(d.k); render(); break;
+    case 'supp-take': { const tk = S.nutrition.taken[d.k] || (S.nutrition.taken[d.k] = []); const ix = tk.indexOf(d.id); if (ix >= 0) tk.splice(ix, 1); else tk.push(d.id); save(); sheetIntegr(d.k); render(); break; }
     case 'extra-open': sheetExtra(d.id); break;
     case 'extra-save': {
       const N = S.nutrition; let e = N.extras.find((x) => x.id === d.id);
@@ -961,14 +936,14 @@ document.addEventListener('click', (ev) => {
     case 'extra-del': S.nutrition.extras = S.nutrition.extras.filter((x) => x.id !== d.id); save(); closeSheet(); render(); break;
 
     // impostazioni
-    case 'settings-save': Object.assign(S.settings, { name: val('s-name').trim() || 'ARI', programStart: val('s-start') || S.settings.programStart, target14: parseInt(val('s-t14'), 10) || 8, restDefault: parseInt(val('s-rest'), 10) || 120, kgStep: num(val('s-step')) || 2.5 }); save(); closeSheet(); render(); break;
+    case 'settings-save': Object.assign(S.settings, { weekTarget: parseInt(val('s-wt'), 10) || 4, monthTarget: parseInt(val('s-mt'), 10) || 18, stepGoal: parseInt(val('s-sg'), 10) || 8000, xpBase: parseInt(val('s-xp'), 10) || 0, name: val('s-name').trim() || 'Ari', programStart: val('s-start') || S.settings.programStart, target14: parseInt(val('s-t14'), 10) || 8, restDefault: parseInt(val('s-rest'), 10) || 120, kgStep: num(val('s-step')) || 2.5 }); save(); closeSheet(); render(); break;
     case 'export': {
       const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
       const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `logbook-backup-${dateKey(new Date())}.json`; l.click(); URL.revokeObjectURL(u); break;
     }
     case 'import': document.getElementById('import-file').click(); break;
-    case 'reset': if (confirm('Cancellare TUTTI i dati e ripartire dal programma iniziale?')) { localStorage.removeItem(LS_KEY); S = seed(); closeSheet(); go('home'); } break;
-    default: break;
+    case 'reset': if (confirm('Cancellare TUTTI i dati e ripartire dal programma iniziale?')) { localStorage.removeItem(LS_KEY); S = migrate(seed()); closeSheet(); go('home'); } break;
+    default: handleExtra(a, d); break;
   }
 });
 
@@ -977,15 +952,16 @@ document.addEventListener('input', (ev) => {
   if (t.dataset.f && S.active) {
     const s = S.active.exercises[+t.dataset.i].sets[+t.dataset.j];
     s[t.dataset.f] = num(t.value); save();
-  } else if (t.dataset.note) { S.exNotes[t.dataset.note] = t.value; save(); }
+  } else if (t.dataset.note) { S.exNotes[t.dataset.note] = t.value; save(); } else handleExtraInput(t);
 });
 document.addEventListener('change', (ev) => {
   const t = ev.target;
-  if (t.dataset.a === 'track-sel') go('tracking', { ex: t.value });
+  if (t.dataset.a === 'track-sel') go('progress', { ex: t.value });
+  if (handleExtraChange(t) === true) return;
   if (t.id === 'import-file' && t.files[0]) {
     const r = new FileReader();
     r.onload = () => {
-      try { const data = JSON.parse(r.result); if (!data.program) throw new Error(); localStorage.setItem(LS_KEY, JSON.stringify(data)); S = load(); closeSheet(); go('home'); toast('Backup importato'); }
+      try { const data = JSON.parse(r.result); if (!data.program) throw new Error(); localStorage.setItem(LS_KEY, JSON.stringify(data)); S = migrate(load()); closeSheet(); go('home'); toast('Backup importato'); }
       catch (e) { toast('File non valido'); }
     };
     r.readAsText(t.files[0]);
@@ -997,7 +973,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 if (S.active) view = { name: 'session', p: {} };
 render();
 tick = setInterval(onTick, 500);
-const APP_VERSION = '3';
+const APP_VERSION = '4';
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
   // quando arriva una nuova versione, ricarica una volta da solo

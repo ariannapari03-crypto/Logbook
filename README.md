@@ -4,6 +4,9 @@ Web app (PWA) per tracciare gli allenamenti in palestra e ricordare i macro.
 Funziona da telefono, anche offline, e salva tutto sul dispositivo (localStorage).
 
 ## Cosa fa
+- **Home**: saluto, livello/aderenza/record, tracking mattutino (peso, sonno, qualità, ciclo, dettatura vocale), prossima sessione, progressi, score aderenza, macro di oggi.
+- **Tracking (Oggi)**: dati oggettivi, attività, biofeedback (sonno, fame, digestione, stress, focus, energie, libido, articolazioni), storico 30 giorni.
+- **Allenamento** (pulsante centrale): settimana, prossima scheda (⋯ = anteprima), ultima sessione, obiettivo mensile, calendario logbook, invio video al coach.
 - **Programma**: 4 schede (Upper P., Lower, Upper, Lower P.) con esercizi, serie, range di ripetizioni, RIR e jump set; contatore "Settimana N".
 - **Allenamento live**: per ogni serie inserisci ripetizioni e peso (frecce su/giù), RPE, nota personale, segnalazione di fastidio, timer di recupero con suono e vibrazione.
   - 💡 suggerisce il carico (stesso peso +1 rep, o +incremento kg quando completi il range).

@@ -60,7 +60,7 @@ const DEFAULT_PROGRAM = {
 const DEFAULT_NUTRITION = {
   // Tipi di giornata con i macro target
   types: [
-    { id: 'A-ON', name: 'Giorno A', tag: 'ON', p: 120, c: 198, f: 50, kcal: 1723 },
+    { id: 'A-ON', name: 'Giorno A', p: 120, c: 198.2, f: 50, kcal: 1723 },
   ],
   days: {},          // 'YYYY-MM-DD' -> id tipo di giornata
   supplements: [],   // integratori quotidiani { id, name, dose }
